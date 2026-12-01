@@ -4,7 +4,7 @@
 
 Python 3.10+; `pip install -r requirements.txt`. Gemmi may alternatively be installed in skill/.deps. Fitting/reload requires a working Windows Demeter bundle (default ~/DemeterPerl). Set XAFS_RUNTIME_ROOT to a short writable directory if the default temporary directory is unsuitable. Use short ASCII output paths for FEFF.
 
-The helpers perform first-shell fits with shared DeltaE0/DeltaR, grouped sigma2 and optional grouped effective CN. They do not automatically perform full-shell model selection, fluorescence self-absorption correction, DFT relaxation, or uncertainty propagation from S02 into CN. XANES LCF remains outside this skill. Raw xmu input must be calibrated, two columns E[eV], mu; chi/YAML must have recorded preprocessing. Never relabel preprocessed chi as newly energy-calibrated.
+The helpers perform first-shell fits with shared DeltaE0/DeltaR, grouped sigma2 and optional grouped effective CN. Fits report conditional uncertainty. The comparison runner can refit at the standard's S02 ± one standard error and compare reviewed models, weights and windows. Reference-spectrum analysis has a separate [interactive workflow](interactive-workflow.md). Raw xmu input must be calibrated, two columns E[eV], mu; chi/YAML must have recorded preprocessing.
 
 ## Find and verify a standard structure
 
@@ -36,11 +36,13 @@ Output is an explicit P1 cell plus provenance JSON containing parent hash, opera
 python scripts/cif_tools.py feff work/candidate.cif --absorber-id 0 --radius 6 --output work/feff.inp
 ```
 
-Currently K-edge FEFF6 clusters only (HOLE 1). Choose the actual absorber site from inspect. Check POTENTIALS/ATOMS, radius convergence and path degeneracies in Artemis before recording explicit path indices. Other edges require reviewed FEFF settings. Multiple inequivalent absorber sites require site-specific calculations; a single selected site is not a population average.
+Pass `--edge K|L1|L2|L3` matching the acquisition; the compatibility default for existing commands is K. The batch preflight reads the core hole and the atomic number at potential zero from each FEFF input and checks them against the declared edge and absorber. Choose the absorber site from inspect. Check radius convergence and path degeneracies before specifying path indices. Inequivalent sites need site-specific treatment.
 
 ## One command: standard -> samples
 
 Use examples/pipeline.template.json as a schema example; replace every placeholder, known CN, path index, range and review record with verified values. Standard and samples must share absorber/edge; calibration records must describe each acquisition batch. Apply energy corrections first using foil_calibrate.py; never propagate a shift across unrelated batches.
+
+Set `kweights` at batch or dataset level. A dataset value takes precedence. The reloaded project verifies the actual fit weights separately from the k¹/k²/k³ export weights. Use `--resume` only with an existing checkpoint directory. Independent samples continue after a sample failure. A failed standard blocks dependent sample fits. Source, setting, engine or saved-output changes invalidate affected checkpoints. Consult `pipeline_result.json` for active stage, errors and the exact current output directories.
 
 ```
 python scripts/fit_pipeline.py work/run.json --output C:/xafs/run_001

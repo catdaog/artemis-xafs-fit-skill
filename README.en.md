@@ -22,7 +22,7 @@ The wavelet branch defaults to κ=10 and σ=1. Transform existing χ(k) independ
 | Outputs | Reloadable DPJ, k1/k2/k3 and R1/R2/R3 tables, parameters and workflow record | Data/calculation/residual tables, parameters and model comparison, PNG/SVG, structures, inputs and logs |
 | Details | [EXAFS guide](references/exafs-guide.en.md) | [XANES / FDMNES guide](references/xanes-fdmnes.md) |
 
-**XANES has its own workflow and deliverables; EXAFS S₀² calibration, k/R windows and a DPJ are not prerequisites.** Reference-spectrum linear-combination fitting (LCF) is a different method and is not implemented by this XANES branch.
+Use `review compare` for measured XANES overlays and constrained reference mixtures. Use FDMNES for structural simulations. The [workbench guide](references/interactive-workflow.md) also covers scan QC and grouping corrections, offline plots, preparation, project export and resumable fits.
 
 ## Quick invocation
 

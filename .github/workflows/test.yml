@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install structure, XANES and wavelet dependencies
-        run: python -m pip install -r requirements.txt -r requirements-xanes.txt -r requirements-wavelet.txt
+        run: python -m pip install -r requirements.txt -r requirements-xanes.txt -r requirements-wavelet.txt -r requirements-preparation.txt
       - name: Compile Python helpers
         run: python -m py_compile scripts/*.py
       - name: Run delivery-package tests

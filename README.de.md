@@ -20,7 +20,7 @@
 | Ausgaben | Erneut ladbare DPJ-Datei, k1/k2/k3- und R1/R2/R3-Tabellen, Parameter und Ablaufprotokoll | Tabellen für Messdaten, Berechnung und Residuen, Parameter, Modellvergleich, PNG/SVG, Strukturen, Eingaben und Protokolle |
 | Anleitungen | [EXAFS-Anleitung (Englisch)](references/exafs-guide.en.md) | [XANES-/FDMNES-Anleitung (Englisch)](references/xanes-fdmnes.md) |
 
-**XANES hat einen eigenen Ablauf und eigene Ergebnisdateien; die EXAFS-Kalibrierung von S₀², k/R-Fenster und eine DPJ-Datei sind keine Voraussetzung.** Die Linearkombinationsanalyse von Referenzspektren (LCF) ist ein anderes Verfahren und wird von diesem XANES-Zweig nicht umgesetzt.
+`review compare` vergleicht gemessene XANES-Referenzen und berechnet Linearkombinationen. FDMNES simuliert Strukturmodelle. Der [Leitfaden](references/interactive-workflow.md) beschreibt auch die Scanprüfung, die Korrektur von Gruppen, interaktive Diagramme und das Fortsetzen von Fits.
 
 ## Direkter Aufruf
 

@@ -20,7 +20,7 @@
 | 出力 | 再読み込み可能なDPJ、k1/k2/k3・R1/R2/R3数値表、パラメータ表、解析記録 | 測定値・計算値・残差の表、パラメータ・モデル比較、PNG/SVG、構造、入力、ログ |
 | 詳細 | [EXAFSガイド（英語）](references/exafs-guide.en.md) | [XANES／FDMNESガイド（英語）](references/xanes-fdmnes.md) |
 
-**XANESには独立した手順と出力仕様があります。EXAFSのS₀²校正、k/R範囲、DPJは前提条件ではありません。** 参照スペクトルの線形結合フィッティング（LCF）は別の手法であり、このXANES機能には実装されていません。
+実測 XANES 参照スペクトルの比較と線形結合解析には `review compare` を使用します。構造モデルの計算には FDMNES を使用します。[操作ガイド](references/interactive-workflow.md)にはスキャンの品質確認、グループの修正、対話型グラフ、計算の再開手順も記載しています。
 
 ## 呼び出し例
 

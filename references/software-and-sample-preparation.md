@@ -76,7 +76,7 @@ m_sample / A = Delta(mu*t)_target /
 where:
 
 - `m_sample` is catalyst or compound mass, excluding separately calculated diluent;
-- `A` is the illuminated pellet area, not automatically the full die area;
+- `A` is the full area actually covered by the uniformly distributed weighed powder at normal incidence. Record the beam footprint separately. For a tilted layer use the projected area consistently with the beam path. `scripts/sample_plan.py` solves for both powder and diluent using the specified windows and energies;
 - `Delta(mu/rho)_absorber` is the mass-attenuation jump of the absorber at the selected edge;
 - `f_abs` is the absorber-element mass fraction in the sample;
 - `Delta(mu*t)_target` is the desired edge step.

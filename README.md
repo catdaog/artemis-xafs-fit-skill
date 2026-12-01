@@ -5,7 +5,9 @@
 
 [中文](README.md) · [English](README.en.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
-**一个 skill，两种拟合与 EXAFS 小波分析：定量配位分析、XANES 近边结构拟合，以及 Origin 可绘图的 Morlet 矩阵。**
+**把机时文件夹交给 skill，可以直接检查扫描、纠正分组、比较参考谱，也可以继续做定量拟合和 Origin 导出。**
+
+v1.6 提供离线交互谱图。聊天中可指定任务，或根据文件清单修改角色、分组和列映射。重新计算会使用当前设置，并列出需要更新的结果。Windows 统一入口为 `.\scripts\run_xafs.ps1`，跨平台入口为 `python scripts/xafs.py`。[交互与命令指南](references/interactive-workflow.md)
 
 `artemis-xafs-fit-skill` 调用本机真实计算程序，保留原始数据、结构来源、输入输出与拟合记录。支持单独运行任一分支，也可结合两者检验同一候选结构。
 
@@ -22,7 +24,7 @@ Morlet 小波分支默认 κ=10、σ=1，可单独处理已有 χ(k)，也可在
 | 结果文件 | 可回读 DPJ、k1/k2/k3 与 R1/R2/R3 数值表、参数表和流程记录 | 实验/计算/残差表、参数与模型比较、PNG/SVG、结构、输入及日志 |
 | 详细说明 | [EXAFS 中文指南](references/exafs-guide.zh-CN.md) | [XANES / FDMNES 指南](references/xanes-fdmnes.md) |
 
-**近边拟合使用独立流程与交付规则，不需要把 EXAFS 的 S₀²、k/R 窗口或 DPJ 作为前置条件。** 参考谱线性组合（LCF）属于另一种方法，本近边分支尚未实现。
+实验近边参考谱比较和线性组合（LCF）使用 `review compare`。候选结构的近边计算与精修使用 FDMNES。两条路径各自记录能量校准和归一化依据。
 
 ## 快速调用
 

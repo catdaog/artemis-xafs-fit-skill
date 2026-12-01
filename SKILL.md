@@ -1,6 +1,6 @@
 ---
 name: artemis-xafs-fit-skill
-description: Fit and audit EXAFS with Athena/Artemis/FEFF, compute Morlet EXAFS wavelet matrices for Origin, and simulate/refine XANES with real FDMNES. Use for energy calibration, standard-derived S0², structural models, coordination-number fitting, k–R wavelet analysis, and reproducible numerical exports; not reference-only XANES linear-combination fitting.
+description: Review synchrotron XAFS scans and correct grouping, plan sample masses, compare experimental XANES references, fit EXAFS with Artemis/FEFF, run Morlet wavelets or FDMNES, and export completed project curves for Origin. Use for 同步辐射看谱、分组、配样、拟合、谱图导出 and model sensitivity.
 ---
 
 # Artemis XAFS Fit Skill
@@ -9,14 +9,21 @@ Build a reproducible chain from raw/reference data to checked EXAFS or XANES res
 
 ## Route the task
 
+On Windows, use `scripts/run_xafs.ps1 ROUTE` to select the real Python and installed analysis dependencies. On other systems use `python scripts/xafs.py ROUTE`. The standalone scripts remain available.
+
+- Follow the stated intent immediately. For a bare beamtime folder, inventory it first with `scripts/scan_review.py inspect FOLDER --session NEW_WORKSPACE`. Read [references/interactive-workflow.md](references/interactive-workflow.md) for scan QC, group corrections, previews, merging, and fit-window updates.
+- For a short chat response, show the answer or current decision first, uncertain file assignments next, and the relevant plots/files. Offer the supporting metrics and full parameters on demand. Use the user's language. A clear request to export, compare, run a wavelet, or fit proceeds directly. If the goal is ambiguous, recommend a supported action and explain why. Reuse established display preferences; verify scientific settings from the current acquisition.
+- Translate a plain-language correction into an edit of the current revision. Show the before/after assignment, evidence and affected products. Rerun only the affected steps within the user's request. Ask one focused question only if a missing decision changes the scientific interpretation. For a merge decision, show the overlay, reference drift and flagged scans together.
+- Plan a transmission pellet or estimate absorption at a specified fluorescence geometry using `scripts/sample_plan.py`. Compare measured XANES references through the scan review's `compare` route. Export previously executed FPJ/DPJ results with `scripts/project_export.py`. Run a matched EXAFS robustness study with `scripts/fit_compare.py`. See the [interaction and commands guide](references/interactive-workflow.md).
+
 - **EXAFS wavelet / 小波变换 / Morlet / Origin k–R matrix:** read [references/wavelet.md](references/wavelet.md). Use `scripts/exafs_wavelet.py` or the Windows launcher `scripts/run_wavelet.ps1`. A standalone transform needs numerical χ(k) and its preprocessing/column definitions; it does not require an S0² calibration, FEFF calculation, fit, or DPJ. For a fit plus WT, execute and validate both branches and deliver their packages separately. This route is for EXAFS, not μ(E) or XANES.
-- **XANES / 近边 / FDMNES / single-atom near-edge fitting:** read [references/xanes-fdmnes.md](references/xanes-fdmnes.md). Use `scripts/run_xanes.ps1` on Windows or `fdmnes_runtime.py`, `xanes_cluster.py`, and `xanes_fit.py` directly. Follow that branch's intake and completion contract. The EXAFS S0², k/R-window, FEFF-path, and DPJ requirements below do not apply to a XANES-only task. Reference-spectrum linear combinations are a different method and are not implemented by this branch.
+- **XANES / 近边:** for experimental reference overlays and LCF, use `xafs.py review compare`. For structural simulations or refinement, read [references/xanes-fdmnes.md](references/xanes-fdmnes.md) and use `scripts/run_xanes.ps1` or the FDMNES helpers. Apply the relevant branch's intake and completion contract.
 - **Combined XANES + EXAFS:** execute and label each branch separately; use EXAFS as independent structural constraints and compare the combined evidence. Do not apply one branch's output verifier to the other.
 - **EXAFS:** follow the existing routes and invariants below.
 
 The remaining routes in this section apply to EXAFS.
 
-- For CIF search, explicit structure generation/modification, K-edge CIF-to-FEFF export, or the executable standard-to-samples pipeline, read [references/structure-and-pipeline.md](references/structure-and-pipeline.md). Use `cif_tools.py` and `fit_pipeline.py`; preserve candidate/accepted distinctions.
+- For CIF search, explicit structure construction, K/L-edge CIF-to-FEFF export, or a resumable standard-to-samples pipeline, read [references/structure-and-pipeline.md](references/structure-and-pipeline.md). Use `cif_tools.py` and `fit_pipeline.py` and record model review status.
 
 - Before fitting, read [references/intake-and-fit-questionnaire.md](references/intake-and-fit-questionnaire.md) and confirm only the missing high-impact items. For unanswered noncritical items, apply and record its conservative defaults.
 - For the complete foil → S0² → sample workflow, read [references/workflow.md](references/workflow.md).
@@ -31,7 +38,7 @@ The remaining routes in this section apply to EXAFS.
 ## EXAFS scientific invariants
 
 0. First confirm the experimental purpose, absorber/edge, sample/reference mapping, calibration basis, structural model, and which parameters are fixed or fitted. Do not repeat information already present in the files or conversation, and do not ask the user to supply a numerical `S0²`; derive it from the same-edge standard.
-1. Calibrate the simultaneously measured foil or accepted compound standard before fitting the standard or sample. Inspect `dμ/dE`; do not equate “highest derivative peak” with the correct feature for every edge. Use the beamline's stated calibration convention and record it. For Mo K-edge foil, use the first clear lower-energy inflection feature and set it to 20000 eV; the stronger second peak is not the calibration point.
+1. Calibrate the simultaneous foil or accepted standard using the documented convention for the current beamline, absorber and edge. Inspect `dμ/dE`, identify the specified feature, and record its observed and assigned energies with the calibration shift.
 2. Propagate one measured energy shift only to spectra collected under the same beamline/monochromator calibration. Do not copy a shift across unrelated runs merely because the element is the same.
 3. Determine `S0²` using a standard measured at the same absorber edge, with known coordination and a physically defensible FEFF model. Fix the standard's crystallographic degeneracy while fitting `S0²`, `ΔE0`, `ΔR`, and `σ²` with a low-parameter model. Do not transfer `S0²` between unrelated absorber elements or edges without validation.
 4. Fix the derived `S0²` for sample fitting unless the user explicitly requests a sensitivity analysis. Distinguish theoretical FEFF degeneracy, fitted effective CN, and fixed values.
@@ -56,7 +63,7 @@ The remaining routes in this section apply to EXAFS.
 - `scripts/foil_calibrate.py`: list derivative-peak candidates, then apply a user-reviewed calibration feature without changing row order or non-energy columns.
 - `scripts/run_demeter.ps1`: probe a Windows Demeter bundle and run a Perl/Demeter script in an isolated short-path runtime.
 - `scripts/demeter_first_shell_fit.pl`: standard mode fits S0² at known CN; sample mode fixes standard-derived S0² with fixed or fitted effective CN and configurable σ² groups.
-- `scripts/cif_tools.py`: COD formula search, symmetry-expanded site inventory, explicit P1 candidate generation, supercells/substitution/vacancies, and K-edge FEFF cluster export.
+- `scripts/cif_tools.py`: COD formula search, symmetry-expanded site inventory, explicit P1 candidates, supercells/substitution/vacancies and K/L-edge FEFF cluster export.
 - `scripts/fit_pipeline.py`: standard-to-samples runner with input hashes, failure gates, standard-derived S0² and actual DPJ/export consistency checks.
 - `scripts/check_project.py`: validate DPJ archive, actually reload via Demeter, and compare re-exported data and parameters. Free-text attestations cannot bypass this.
 - `scripts/audit_fit_log.py`: machine-check common Artemis/Demeter failure modes.

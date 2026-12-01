@@ -20,7 +20,7 @@
 | Résultats | DPJ pouvant être rechargé, tableaux k1/k2/k3 et R1/R2/R3, paramètres et compte rendu | Tableaux données/calcul/résidus, paramètres et comparaison des modèles, PNG/SVG, structures, entrées et journaux |
 | Détails | [Guide EXAFS (anglais)](references/exafs-guide.en.md) | [Guide XANES / FDMNES (anglais)](references/xanes-fdmnes.md) |
 
-**La branche XANES possède sa propre procédure et ses propres fichiers de résultats ; la calibration EXAFS de S₀², les fenêtres k/R et un DPJ ne sont pas des prérequis.** L’ajustement par combinaison linéaire de spectres de référence (LCF) est une autre méthode, non implémentée dans cette branche XANES.
+`review compare` compare les références XANES mesurées et ajuste leurs combinaisons linéaires. FDMNES simule les modèles structuraux. Le [guide](references/interactive-workflow.md) décrit aussi le contrôle des scans, la correction des groupes, les graphiques interactifs et la reprise des ajustements.
 
 ## Exemples de demande
 

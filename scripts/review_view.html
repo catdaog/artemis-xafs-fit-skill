@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XAFS 数据检查</title>
+  <style>
+    :root {
+      font:
+        15px/1.5 "Inter",
+        "Microsoft YaHei",
+        sans-serif;
+      color: #20353c;
+      background: #f3f6f5;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 28px 4vw;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 27px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 12px;
+    }
+    section {
+      background: white;
+      border: 1px solid #d6e1df;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      padding: 16px;
+    }
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-right: 12px;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      background: #20564f;
+      color: white;
+      border: 0;
+      border-radius: 4px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #d79a30;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      max-width: 13em;
+      border: 1px solid #b7c8c5;
+      border-radius: 3px;
+      padding: 4px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+    }
+    td,
+    th {
+      padding: 6px;
+      border-bottom: 1px solid #e0e9e7;
+      vertical-align: top;
+    }
+    th {
+      white-space: nowrap;
+    }
+    canvas {
+      width: 100%;
+      height: 325px;
+      touch-action: none;
+      display: block;
+    }
+    small {
+      color: #496560;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .warn {
+      color: #945008;
+    }
+    output {
+      display: block;
+      white-space: pre-wrap;
+    }
+    p {
+      margin: 8px 0;
+    }
+  </style>
+  <main>
+    <h1 id="title">XAFS 数据检查</h1>
+    <section>
+      <h2>谱图</h2>
+      <div id="controls"></div>
+      <canvas id="plot" aria-label="所选谱线，可拖动选择横坐标范围"></canvas>
+      <output id="status" aria-live="polite"></output>
+    </section>
+    <section id="evidence" hidden>
+      <h2>扫描组检查</h2>
+      <div id="assessment"></div>
+    </section>
+    <section id="files">
+      <h2>文件与分组</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>显示</th>
+              <th>文件</th>
+              <th>角色</th>
+              <th>组</th>
+              <th>纳入合并</th>
+              <th>检查依据</th>
+            </tr>
+          </thead>
+          <tbody id="body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="edits">
+      <h2>修改预览</h2>
+      <output id="diff" aria-live="polite"></output> <button id="save">下载修改记录</button>
+      <p><small>把修改记录交给当前聊天应用。页面上的预览不会执行拟合。</small></p>
+    </section>
+  </main>
+  <script>
+    "use strict";
+    const model = /*REVIEW_PAYLOAD*/ null;
+    const el = (id) => document.getElementById(id),
+      dom = (tag, txt) => {
+        const n = document.createElement(tag);
+        if (txt !== undefined) n.textContent = txt;
+        return n;
+      };
+    const grouping = model.mode === "scan",
+      scan = model.mode !== "fit",
+      palette = ["#196b65", "#b05b28", "#4e68ac", "#9a4775", "#627734", "#754da5"];
+    const enabled = new Set(model.rows.map((row) => row.id)),
+      drafts = new Map(),
+      channels = new Set(["data", "fit", "reference", "residual"]);
+    let axis = scan ? (model.rows.find((row) => row.kind) || {}).kind || "energy" : "k",
+      zoom = null,
+      projection = null,
+      drag = null;
+    let win = Object.assign({}, model.windows),
+      lineWidth = 1.6;
+    function control(text, input) {
+      const l = dom("label", text);
+      input.setAttribute("aria-label", text);
+      l.append(input);
+      el("controls").append(l);
+      return input;
+    }
+    function select(values, value) {
+      const s = dom("select");
+      values.forEach((v) => {
+        const o = dom("option", v);
+        o.value = v;
+        s.append(o);
+      });
+      s.value = value;
+      return s;
+    }
+    function checkbox(on, fn) {
+      const c = dom("input");
+      c.type = "checkbox";
+      c.checked = on;
+      c.onchange = () => fn(c.checked);
+      return c;
+    }
+    const axes = scan ? [...new Set(model.rows.map((r) => r.kind).filter(Boolean))] : ["k", "R"];
+    const chooser = control("坐标", select(axes, axis));
+    chooser.onchange = () => {
+      axis = chooser.value;
+      zoom = null;
+      draw();
+      form();
+    };
+    const names = { data: "实验", fit: "拟合", residual: "残差", reference: "同步参考" };
+    for (const key of grouping ? ["data", "reference"] : ["data", "fit", "residual"])
+      control(
+        names[key],
+        checkbox(true, (on) => {
+          on ? channels.add(key) : channels.delete(key);
+          draw();
+        }),
+      );
+    const thickness = control("线宽", select(["1", "1.6", "2.5"], "1.6"));
+    thickness.onchange = () => {
+      lineWidth = +thickness.value;
+      draw();
+    };
+    const reset = dom("button", "全范围");
+    reset.onclick = () => {
+      zoom = null;
+      draw();
+    };
+    el("controls").append(reset);
+    const fitInputs = {};
+    if (!scan) {
+      el("files").hidden = true;
+      el("title").textContent =
+        model.sample + " · 拟合结果（导出 k 权重 " + model.export_weight + "）";
+      for (const k of Object.keys(win)) {
+        const i = dom("input");
+        i.type = "number";
+        i.step = "any";
+        i.value = win[k];
+        i.style.width = "6em";
+        fitInputs[k] = control(k, i);
+        i.oninput = () => {
+          win[k] = i.valueAsNumber;
+          form();
+          draw();
+        };
+      }
+    }
+    function correction(row, k, v) {
+      const changed = Object.assign({}, drafts.get(row.id));
+      if (v === row.settings[k]) delete changed[k];
+      else changed[k] = v;
+      if (Object.keys(changed).length) drafts.set(row.id, changed);
+      else drafts.delete(row.id);
+      form();
+    }
+    function form() {
+      const lines = [];
+      if (scan) {
+        const groups = new Set();
+        for (const [id, changes] of drafts) {
+          const r = model.rows.find((row) => row.id === id);
+          for (const [k, v] of Object.entries(changes))
+            lines.push(
+              r.path + " · " + k + "  " + JSON.stringify(r.settings[k]) + " → " + JSON.stringify(v),
+            );
+          groups.add(r.settings.group);
+          groups.add(changes.group || r.settings.group);
+        }
+        const affected = [...groups].filter((g) => model.products[g]);
+        if (affected.length) lines.push("需要重新合并：" + affected.join("、"));
+        for (const [path, item] of Object.entries(model.comparisons || {}))
+          if ([...drafts.keys()].some((k) => Object.hasOwn(item.dependencies, k)))
+            lines.push("需更新参考谱比较：" + path);
+      } else {
+        for (const k of Object.keys(win))
+          if (win[k] !== model.windows[k]) lines.push(k + "  " + model.windows[k] + " → " + win[k]);
+        if (lines.length) lines.push("需重算所选数据及其依赖结果");
+      }
+      el("diff").textContent = lines.join("\n") || "尚未修改";
+      el("save").disabled =
+        !lines.length ||
+        (!scan &&
+          (!Object.values(win).every(Number.isFinite) ||
+            !(win.kmin >= 0 && win.kmin < win.kmax && win.rmin >= 0 && win.rmin < win.rmax)));
+    }
+    if (model.mode === "overlay") {
+      el("files").hidden = true;
+      el("edits").hidden = true;
+      el("title").textContent = "实验近边参考谱比较";
+      for (const [idx, r] of model.rows.entries()) {
+        const cb = control(
+          r.path,
+          checkbox(true, (on) => {
+            on ? enabled.add(r.id) : enabled.delete(r.id);
+            draw();
+          }),
+        );
+        cb.parentElement.style.color = palette[idx % palette.length];
+      }
+    }
+    for (const [idx, r] of model.rows.entries()) {
+      if (!grouping) break;
+      const tr = dom("tr");
+      function cell(node) {
+        const td = dom("td");
+        td.append(node);
+        tr.append(td);
+      }
+      cell(
+        checkbox(true, (on) => {
+          on ? enabled.add(r.id) : enabled.delete(r.id);
+          draw();
+        }),
+      );
+      const title = dom("span", r.path);
+      title.style.color = palette[idx % palette.length];
+      cell(title);
+      const role = select(["unknown", "sample", "reference", "standard"], r.settings.role);
+      role.setAttribute("aria-label", "文件角色");
+      role.onchange = () => correction(r, "role", role.value);
+      cell(role);
+      const group = dom("input");
+      group.type = "text";
+      group.value = r.settings.group;
+      group.setAttribute("aria-label", "扫描组");
+      group.oninput = () => correction(r, "group", group.value);
+      cell(group);
+      cell(checkbox(r.settings.included, (v) => correction(r, "included", v)));
+      const details = dom("details");
+      const summary = dom(
+        "summary",
+        r.issue ||
+          (!r.settings.group || r.settings.role === "unknown" ? "确认分组与角色" : "查看依据"),
+      );
+      if (r.issue) summary.className = "warn";
+      details.append(
+        summary,
+        dom("p", (r.evidence || []).join(" · ")),
+        dom(
+          "small",
+          JSON.stringify({ columns: r.settings.columns, labels: r.labels, metrics: r.qc }),
+        ),
+      );
+      cell(details);
+      el("body").append(tr);
+    }
+    for (const [group, a] of Object.entries(model.assessments || {})) {
+      el("evidence").hidden = false;
+      const box = dom("details");
+      box.open = true;
+      box.append(dom("summary", group + (a.current ? "" : " · 待更新")));
+      for (const s of a.scans)
+        box.append(
+          dom(
+            "p",
+            s.file +
+              " · 参考通道校正 " +
+              s.relative_shift_eV.toPrecision(4) +
+              " eV · 偏离组均值 RMS " +
+              s.rms_from_group_mean.toPrecision(3) +
+              " · 候选异常点 " +
+              s.candidate_spike_count,
+          ),
+        );
+      el("assessment").append(box);
+    }
+    if (grouping && (model.changes.stale_groups || []).length) {
+      el("evidence").hidden = false;
+      el("assessment").append(dom("p", "待更新结果：" + model.changes.stale_groups.join("、")));
+    }
+    function draw() {
+      const c = el("plot"),
+        rect = c.getBoundingClientRect(),
+        dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(rect.width * dpr);
+      c.height = Math.round(rect.height * dpr);
+      const ctx = c.getContext("2d");
+      ctx.scale(dpr, dpr);
+      const w = rect.width,
+        h = rect.height,
+        left = 68,
+        right = w - 20,
+        top = 24,
+        bottom = h - 43;
+      const curves = [];
+      model.rows.forEach((r, idx) => {
+        if (r.kind !== axis || !enabled.has(r.id)) return;
+        for (const ch of channels)
+          if (r.preview[ch])
+            curves.push({
+              x: r.preview.x,
+              y: r.preview[ch],
+              colour: scan
+                ? palette[idx % palette.length]
+                : { data: palette[0], fit: palette[1], residual: palette[2] }[ch],
+              ch,
+            });
+      });
+      if (!curves.length) {
+        projection = null;
+        el("status").textContent = "当前选择没有可绘制的数据";
+        return;
+      }
+      const lo = zoom ? zoom[0] : Math.min(...curves.map((s) => s.x[0])),
+        hi = zoom ? zoom[1] : Math.max(...curves.map((s) => s.x[s.x.length - 1]));
+      let ymin = Infinity,
+        ymax = -Infinity;
+      for (const s of curves)
+        s.x.forEach((x, i) => {
+          if (x >= lo && x <= hi) {
+            ymin = Math.min(ymin, s.y[i]);
+            ymax = Math.max(ymax, s.y[i]);
+          }
+        });
+      if (!Number.isFinite(ymin) || hi <= lo) {
+        projection = null;
+        el("status").textContent = "所选范围没有数据点";
+        return;
+      }
+      if (ymin === ymax) {
+        ymin -= 1;
+        ymax += 1;
+      }
+      const X = (x) => left + ((x - lo) / (hi - lo)) * (right - left),
+        Y = (y) => bottom - ((y - ymin) / (ymax - ymin)) * (bottom - top);
+      projection = (x) => lo + Math.max(0, Math.min(1, (x - left) / (right - left))) * (hi - lo);
+      ctx.font = "12px sans-serif";
+      const ordinate = model.mode === "overlay" ? "归一化 μ(E)"
+        : axis === "energy" ? "μ(E)"
+        : scan ? "χ(k)"
+        : axis === "R" ? "|χ(R)|" : "k^" + model.export_weight + " χ(k)";
+      ctx.fillStyle = "#294740";
+      ctx.fillText(ordinate, left, 15);
+      for (let i = 0; i <= 4; i++) {
+        const x = lo + ((hi - lo) * i) / 4,
+          y = ymin + ((ymax - ymin) * i) / 4;
+        ctx.strokeStyle = "#e0e7e6";
+        ctx.beginPath();
+        ctx.moveTo(left, Y(y));
+        ctx.lineTo(right, Y(y));
+        ctx.stroke();
+        ctx.fillStyle = "#294740";
+        ctx.fillText(y.toPrecision(3), 2, Y(y) + 4);
+        ctx.fillText(Number(x.toFixed(2)).toString(), X(x) - 10, bottom + 17);
+      }
+      ctx.fillText(
+        axis === "energy" ? "E (eV)" : axis === "k" ? "k (Å⁻¹)" : "R (Å)",
+        (w - 35) / 2,
+        h - 4,
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, right - left, bottom - top);
+      ctx.clip();
+      if (!scan) {
+        const p = axis.toLowerCase();
+        ctx.fillStyle = "#82aa9d25";
+        ctx.fillRect(X(win[p + "min"]), top, X(win[p + "max"]) - X(win[p + "min"]), bottom - top);
+      }
+      for (const s of curves) {
+        ctx.beginPath();
+        ctx.strokeStyle = s.colour;
+        ctx.lineWidth = lineWidth;
+        ctx.setLineDash(s.ch === "reference" || s.ch === "fit" ? [6, 3] : []);
+        s.x.forEach((x, i) => (i ? ctx.lineTo(X(x), Y(s.y[i])) : ctx.moveTo(X(x), Y(s.y[i]))));
+        ctx.stroke();
+      }
+      ctx.restore();
+      el("status").textContent = scan ? "拖动横坐标可放大查看。" : "拖动横坐标可选择拟合区间。";
+    }
+    el("plot").onpointerdown = (e) => {
+      if (projection) {
+        drag = projection(e.offsetX);
+        el("plot").setPointerCapture(e.pointerId);
+      }
+    };
+    el("plot").onpointerup = (e) => {
+      if (drag === null || !projection) return;
+      const end = projection(e.offsetX),
+        start = drag;
+      drag = null;
+      if (Math.abs(end - start) < 1e-8) return;
+      const bounds = [Math.min(end, start), Math.max(end, start)];
+      if (scan) zoom = bounds;
+      else {
+        const p = axis.toLowerCase();
+        ["min", "max"].forEach((v, i) => {
+          win[p + v] = Number(bounds[i].toFixed(4));
+          fitInputs[p + v].value = win[p + v];
+        });
+      }
+      draw();
+      form();
+    };
+    el("plot").onpointercancel = () => {
+      drag = null;
+    };
+    el("save").onclick = () => {
+      const obj = scan
+        ? {
+            session_id: model.session_id,
+            revision: model.revision,
+            edits: [...drafts].map(([id, set]) => ({ id, set })),
+          }
+        : { sample: model.sample, config_hash: model.config_hash, windows: win };
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+        url = URL.createObjectURL(blob),
+        a = dom("a");
+      a.href = url;
+      a.download = scan ? "scan-edits.json" : "fit-window.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    window.addEventListener("resize", draw);
+    form();
+    draw();
+  </script>
+</html>

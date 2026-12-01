@@ -1,7 +1,7 @@
 {
   "name": "@catdaog/artemis-xafs-fit-skill",
-  "version": "1.5.0",
-  "description": "Reproducible EXAFS fitting, Morlet wavelet matrices for Origin, and XANES refinement with real FDMNES.",
+  "version": "1.6.0",
+  "description": "Interactive XAFS scan review, reference comparison, resumable EXAFS fitting, wavelets, and real FDMNES refinement.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/catdaog/artemis-xafs-fit-skill.git"
@@ -28,6 +28,7 @@
     "requirements.txt",
     "requirements-xanes.txt",
     "requirements-wavelet.txt",
+    "requirements-preparation.txt",
     "examples/",
     "agents/",
     "references/",

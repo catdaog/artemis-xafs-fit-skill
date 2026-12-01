@@ -125,7 +125,9 @@ def write_cif(model, output):
     model['output_sha256']=reread['source_sha256']
     output.with_suffix('.provenance.json').write_text(json.dumps(model,indent=2),encoding='utf-8')
 
-def feff_input(source, absorber_id, radius, output):
+def feff_input(source, absorber_id, radius, output, edge='K'):
+    from feff_identity import EDGE_CODES, edge_name
+    edge = edge_name(edge)
     g=gemmi_module(); model=inspect(source); cell=validate(model)
     if not 3<=radius<=12: raise ValueError('Cluster radius must be 3..12 Angstrom')
     if any(abs(a['occupancy']-1)>1e-8 for a in model['sites']):
@@ -147,7 +149,7 @@ def feff_input(source, absorber_id, radius, output):
     elements=sorted({a[2] for a in atoms}); ipots={el:i+1 for i,el in enumerate(elements)}
     if len(elements)>7: raise ValueError('FEFF6 potential limit exceeded')
     lines=['TITLE CIF candidate; verify absorber, phase and cluster convergence',
-           'HOLE 1 1.0','CONTROL 1 1 1 1','PRINT 1 0 0 0',f'RMAX {min(radius,6):.3f}',
+           f'HOLE {EDGE_CODES[edge]} 1.0','CONTROL 1 1 1 1','PRINT 1 0 0 0',f'RMAX {min(radius,6):.3f}',
            'POTENTIALS',f"0 {g.Element(center['element']).atomic_number} {center['element']}"]
     lines += [f'{ipots[el]} {g.Element(el).atomic_number} {el}' for el in elements]
     lines += ['ATOMS',f"0 0 0 0 {center['element']}"]
@@ -158,7 +160,7 @@ def feff_input(source, absorber_id, radius, output):
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text('\n'.join(lines)+'\n',encoding='ascii')
     output.with_suffix('.provenance.json').write_text(json.dumps(dict(source=model['source'],
-        source_sha256=model['source_sha256'],absorber_site=center,radius_A=radius,edge='K',
+        source_sha256=model['source_sha256'],absorber_site=center,radius_A=radius,edge=edge,
         status='candidate_requires_path_review',ipot=ipots),indent=2),encoding='utf-8')
 
 def main():
@@ -167,9 +169,10 @@ def main():
     a=sub.add_parser('inspect'); a.add_argument('cif',type=Path); a.add_argument('--output',type=Path,required=True)
     a=sub.add_parser('build'); a.add_argument('--source',type=Path); a.add_argument('--spec',type=Path,required=True); a.add_argument('--output',type=Path,required=True)
     a=sub.add_parser('feff'); a.add_argument('cif',type=Path); a.add_argument('--absorber-id',required=True); a.add_argument('--radius',type=float,default=6); a.add_argument('--output',type=Path,required=True)
+    a.add_argument('--edge', default='K', help='Measured absorption edge: K, L1, L2 or L3')
     args=p.parse_args()
     if args.command=='build': write_cif(construct(json.loads(args.spec.read_text(encoding='utf-8-sig')),args.source),args.output)
-    elif args.command=='feff': feff_input(args.cif,args.absorber_id,args.radius,args.output)
+    elif args.command=='feff': feff_input(args.cif,args.absorber_id,args.radius,args.output,args.edge)
     else:
         result=search(args.formula) if args.command=='search' else inspect(args.cif)
         args.output.parent.mkdir(parents=True,exist_ok=True)

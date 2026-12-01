@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 import re
 
@@ -67,6 +68,19 @@ def main() -> int:
     p.add_argument("--output", type=Path)
     args = p.parse_args()
 
+    if args.observed_energy is not None and args.output is None:
+        args.output = args.input.with_name(args.input.stem + '_calibrated' + args.input.suffix)
+    outputs = [f for f in (args.output, args.candidates) if f is not None]
+    if any(f.exists() or f.is_symlink() or f.resolve() == args.input.resolve() for f in outputs):
+        p.error('Output must be a new file distinct from the source; choose another --output/--candidates name')
+    if len({f.resolve() for f in outputs}) != len(outputs):
+        p.error('Calibration and candidate list need separate output files')
+    if min(args.energy_col, args.mu_col) < 1 or args.energy_col == args.mu_col:
+        p.error('Expected two distinct, positive 1-based column numbers')
+    if not all(math.isfinite(v) for v in [args.reference_energy, *args.window]):
+        p.error('Calibration energies must be finite')
+    if args.observed_energy is not None and not args.window[0] <= args.observed_energy <= args.window[1]:
+        p.error('The reviewed feature must be inside --window')
     if args.smooth_points < 1 or args.smooth_points % 2 == 0:
         raise SystemExit("--smooth-points must be a positive odd integer")
     e_col, mu_col = args.energy_col - 1, args.mu_col - 1
@@ -88,6 +102,10 @@ def main() -> int:
         mus.append(mu)
     if len(energies) < 7:
         raise SystemExit("not enough numeric rows")
+    if not all(math.isfinite(v) for v in energies+mus):
+        p.error('Nonfinite values in selected energy/absorption columns')
+    if args.observed_energy is not None and not energies[0] <= args.observed_energy <= energies[-1]:
+        p.error('Observed feature outside measured energy support')
     if any(b <= a for a, b in zip(energies, energies[1:])):
         raise SystemExit("energy column must be strictly increasing")
 
@@ -96,7 +114,7 @@ def main() -> int:
                                  args.min_height_fraction, args.min_separation_ev)
     if args.candidates:
         args.candidates.parent.mkdir(parents=True, exist_ok=True)
-        with args.candidates.open("w", newline="", encoding="utf-8") as fh:
+        with args.candidates.open("x", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=("energy_order", "energy", "derivative", "index"))
             writer.writeheader()
             writer.writerows(candidates)
@@ -116,7 +134,7 @@ def main() -> int:
     shift = args.reference_energy - args.observed_energy
     row_by_line = {line_no: fields for line_no, fields in parsed}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8", newline="\n") as fh:
+    with args.output.open("x", encoding="utf-8", newline="\n") as fh:
         fh.write(f"# energy calibration: observed={args.observed_energy:.9g} eV; "
                  f"reference={args.reference_energy:.9g} eV; shift={shift:+.9g} eV\n")
         for line_no, line in enumerate(lines):
